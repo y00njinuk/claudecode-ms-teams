@@ -3,8 +3,7 @@
 ## 시스템 개요
 
 Claude Code 세션과 Microsoft Teams 채팅을 양방향으로 잇는 채널 플러그인.
-opencode-ms-teams 의 Auth · Graph · 트리거 · 렌더링 코어를 그대로 쓰고, OpenCode 플러그인 훅 자리를
-Claude Code 의 세 가지 확장점(채널 MCP 서버 · command hook · skill)으로 바꿨다.
+Claude Code 의 세 가지 확장점(채널 MCP 서버 · command hook · skill)으로 동작한다.
 
 ```
                        ┌──────────────── claude (PID = 레지스트리 키) ────────────────┐
@@ -40,20 +39,6 @@ Claude Code 의 세 가지 확장점(채널 MCP 서버 · command hook · skill)
 | `.claude-plugin/marketplace.json` | 패키지 루트 자체를 마켓플레이스로 노출 (`source: "./"`) |
 | `hooks/hooks.json` | `Stop` · `StopFailure` → `hook.js stop`, `SubagentStop` → `hook.js subagent-stop`, `PermissionRequest(*)` → `hook.js permission`, `PostToolUse(AskUserQuestion)` → `hook.js answered` |
 | `skills/connect/SKILL.md` | `/microsoft-teams:connect` |
-
-## OpenCode 판과의 대응
-
-| 기능 | opencode-ms-teams | claudecode-ms-teams |
-|---|---|---|
-| 답신 → 세션 | `pollLoop` → `promptAsync` | `notifications/claude/channel` push |
-| idle 발신 | `session.idle` + `lastAssistantContext()` | `Stop` hook 의 `last_assistant_message` |
-| 권한 알림·응답 | `permission.asked` + `postSessionIdPermissionsPermissionId` | `PermissionRequest` hook 이 Teams 답장을 기다렸다가 `decision` 출력 |
-| 질문 알림·응답 | `question.asked` + `/question/{id}/reply` | 같은 `PermissionRequest` hook (`tool_name=AskUserQuestion`) 이 `updatedInput.answers` 로 응답 |
-| TUI 선응답 정리 | `permission.replied` / `question.replied` 이벤트 | `PostToolUse(AskUserQuestion)` · `Stop` / `StopFailure` · `SubagentStop` · hook 연결 종료 |
-| 연동 시작 | `/connect-teams` + marker 감지 | `/microsoft-teams:connect` skill → `connect` 도구 |
-| device code 안내 | 응답 텍스트에 append + `stripAuthNotice` | 도구 결과 / 로그인 완료는 `kind="system"` 채널 메시지 |
-| sub session gate | `parentID` + `sessionParent` 캐시 | `Stop` 은 main 에서만 발화 (subagent 는 `SubagentStop`), sub-agent 의 권한·질문 알림에는 `agent_type` 배너 |
-| model/agent 재사용 | 필요 | 불필요 (같은 세션에 직접 주입) |
 
 ## 세션 식별 (hook ↔ 서버)
 
@@ -114,7 +99,7 @@ Stop hook 은 발신이 끝날 때까지 기다린다. 서버가 `holdAtMost(han
 hook 이 끝나면 곧바로 서버에 SIGINT 를 보내 0.5초 안에 SIGKILL 한다. 그래서 202 로 먼저 응답하면 `claude -p` 처럼 턴 직후 종료하는 실행에서 마지막 응답이 발신 전에 사라진다.
 8초가 지나면 응답만 돌려주고 발신은 취소하지 않는다 (429 `Retry-After` 대기 등). 채팅방이 연동된 세션은 턴 종료 처리가 발신 시간만큼 늦어진다.
 
-Stop 은 턴마다 한 번 발화하므로 OpenCode 판의 무기한 fingerprint 가드는 쓰지 않는다 (같은 답을 반복하는 정상 대화가 막힌다).
+Stop 은 턴마다 한 번 발화하므로 중복 가드는 10초 안의 재발신만 막는다. 같은 텍스트를 무기한 막으면 같은 답을 반복하는 정상 대화가 막힌다.
 커서는 발신 시점에 전진시키지 않는다. 자기 발신은 `sentIds` 로 거른다.
 
 플러그인이 보내는 모든 메시지(Stop 응답 · 권한/질문 알림 · 확인 메시지)는 `renderHeader()` 의 `[<제목> · <세션 8자 또는 ->]` 헤더로 시작한다.
@@ -153,12 +138,12 @@ Stop 은 턴마다 한 번 발화하므로 OpenCode 판의 무기한 fingerprint
 매칭(트리거 · 헤더 · 선택지 label)은 `normalizeForTrigger()` (NFKC) 결과로 하지만, 세션에 넘기는 본문과 `#answer` 값은 `cleanInbound()` 한
 원문 문자를 그대로 쓴다 (`payloadVerbatim()`). NFKC 는 `ㅇㅇ` 을 조합형 자모로, `①` 을 `1` 로 바꾼다.
 
-4 가 없으면 루프가 생긴다. delegated 권한이라 모든 세션의 발신이 본인 계정으로 올라오므로, 같은 채팅방에 연동된 다른 세션(다른 머신 ·
-opencode-ms-teams 포함)의 응답이 본인 메시지로 보인다. 세션 A 의 응답이 B 에 주입되고 B 의 응답이 다시 A 에 주입된다. 자기 세션도 `sendMessage` 응답이
+4 가 없으면 루프가 생긴다. delegated 권한이라 모든 세션의 발신이 본인 계정으로 올라오므로, 같은 채팅방에 연동된 다른 세션(다른 머신
+포함)의 응답이 본인 메시지로 보인다. 세션 A 의 응답이 B 에 주입되고 B 의 응답이 다시 A 에 주입된다. 자기 세션도 `sendMessage` 응답이
 오기 전에 폴링이 그 메시지를 읽으면 `sentIds` 로 거를 수 없다. 헤더는 Teams 가 이모지를 `<emoji>` 태그로 바꿔 돌려줘도 남도록 텍스트 형식만 본다.
 제목은 NFKC 후 대괄호 · 개행을 빼고 (전각 `］` 이 수신 쪽 NFKC 에서 `]` 가 되어 헤더가 깨지는 것 방지), `htmlToText` 는 숫자 엔티티(`&#183;`)도 푼다.
 세션 자리는 영문자를 하나 이상 포함한 hex 8자로 제한한다 (`[회의록 · 20261120]` 같은 사용자 메시지와 겹치지 않게. 숫자만 나온 UUID 앞자리는 `-` 로 쓴다).
-이 판별은 실제 Teams 가 `[` · `·` · `]` 를 텍스트로 돌려준다는 전제에 기댄다 (같은 헤더를 쓰는 opencode-ms-teams 에서 쓰던 형식이다).
+이 판별은 실제 Teams 가 `[` · `·` · `]` 를 텍스트로 돌려준다는 전제에 기댄다.
 
 6 은 main 질문이 떠 있는 동안 그 턴이 멈춰 있기 때문이다. 이때 온 채널 메시지는 턴이 끝날 때까지 큐에 쌓이므로 (아래) 새 요청으로 넣어도 처리되지 않는다.
 질문 알림보다 먼저 보낸 메시지는 질문을 보기 전에 쓴 새 요청이므로 답으로 쓰지 않는다.
@@ -166,7 +151,7 @@ sub-agent 의 질문은 main 턴을 막지 않을 수 있어 `#answer` 로만 �
 남는 빈틈: 터미널에서 Esc 로 질문을 닫으면 PostToolUse · Stop 이 발화하지 않아 질문이 대기로 남고, 다음 Teams 메시지 하나(질문 묶음이면 질문 수만큼)가
 그 질문의 답으로 쓰인다. 확인 메시지(`✅ 전달됨 answer …` / `📝 답변 기록됨 … (건너뛰기: #skip)`)로 드러나므로 사용자가 `#skip` 하거나 다시 보낸다.
 
-Claude Code 는 바쁠 때 도착한 채널 메시지를 큐에 쌓았다가 다음 턴에 함께 전달하므로, OpenCode 판의 `waiting` 게이트가 필요 없다.
+Claude Code 는 바쁠 때 도착한 채널 메시지를 큐에 쌓았다가 다음 턴에 함께 전달하므로 수신 쪽에서 세션이 바쁜지 따로 확인하지 않는다.
 
 ## 권한 · 질문 응답 (PermissionRequest hook)
 
