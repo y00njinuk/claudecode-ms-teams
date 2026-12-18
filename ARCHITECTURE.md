@@ -37,6 +37,7 @@ Claude Code 의 세 가지 확장점(채널 MCP 서버 · command hook · skill)
 | `src/todo.ts` | 선택 기능 Microsoft To Do 도구 (`todo_*`) · 날짜 변환 · 목록 해석 · Graph 오류 안내 |
 | `.claude-plugin/plugin.json` | 플러그인 매니페스트 (`mcpServers` 인라인) |
 | `.claude-plugin/marketplace.json` | 패키지 루트 자체를 마켓플레이스로 노출 (`source: "./"`) |
+| `marketplace.json` | GitHub 에서 받는 마켓플레이스. 같은 이름으로 npm 패키지를 가리킨다 (`source: npm`) |
 | `hooks/hooks.json` | `Stop` · `StopFailure` → `hook.js stop`, `SubagentStop` → `hook.js subagent-stop`, `PermissionRequest(*)` → `hook.js permission`, `PostToolUse(AskUserQuestion)` → `hook.js answered` |
 | `skills/connect/SKILL.md` | `/microsoft-teams:connect` |
 
@@ -316,6 +317,21 @@ npm 글로벌 설치 경로를 로컬 디렉토리 마켓플레이스로 등록�
 
 제자리 로드라 코드는 npm 업그레이드 즉시 바뀌지만 Claude Code 가 기록한 설치 버전 (`plugin list --json` 의 `version`, `folderVersion` 과 별개) 은
 옛 값으로 남는다. `install()` 은 기록된 버전이 패키지 버전과 다르면 `plugin marketplace update` → `plugin update` 로 맞춘다 (실패해도 설치는 성공 처리).
+
+### GitHub 마켓플레이스
+
+npm 없이 설치하는 경로는 저장소 루트의 `marketplace.json` 을 raw URL 로 등록한다 (`plugin marketplace add <URL>`).
+`dist` 는 git 에 없으므로 이 마켓플레이스의 플러그인 source 는 npm 패키지 (`{"source":"npm","package":"claudecode-ms-teams"}`, 버전 미지정 → latest) 다.
+Claude Code 는 tarball 을 플러그인 캐시에 받을 뿐 install script 를 돌리지 않는다 (문서 기준. 돌더라도 global 설치가 아니라 postinstall 이 건너뛴다).
+설정 파일은 `loadConfig()` 가 첫 서버 기동 때 만든다 (2.1.352 실측).
+
+`.claude-plugin/marketplace.json` 을 npm source 로 바꾸지 않는 이유: 그러면 npm 글로벌 설치도 캐시 사본을 쓰게 되어 제자리 로드를 잃는다.
+`owner/repo` 로 등록할 수 없는 이유: `marketplace add` 는 저장소 루트의 `.claude-plugin/marketplace.json` 만 읽고 경로 옵션이 없으며,
+하위 디렉토리에 둔 마켓플레이스는 `"../"` source 가 거부된다 (2.1.352 실측).
+
+두 마켓플레이스는 이름이 같다. 그래서 채널 실행 명령과 `allowedChannelPlugins` 가 설치 경로와 무관하고, 마켓플레이스로 설치한 뒤 npm 으로 설치하면
+`install()` 이 경로가 다른 기존 마켓플레이스를 remove → add 해 npm 설치 경로로 바꾼다. 반대 순서 (npm 설치 뒤 URL 등록) 는
+`marketplace add` 가 이름 충돌로 실패하고 기존 등록이 남는다 (둘 다 2.1.352 실측).
 
 ## 설정
 

@@ -23,6 +23,10 @@ Microsoft Graph delegated 권한과 폴링으로 동작하므로 Azure Bot, 공�
 
 ## 설치
 
+npm 으로 설치하거나 Claude Code 플러그인 마켓플레이스에서 설치한다. 어느 쪽이든 플러그인 이름은 `microsoft-teams@claudecode-ms-teams` 로 같다. `claudecode-ms-teams` CLI(`send` · `doctor` 등)는 npm 으로 설치할 때만 생긴다.
+
+### npm
+
 ```bash
 npm install -g claudecode-ms-teams
 ```
@@ -30,6 +34,22 @@ npm install -g claudecode-ms-teams
 postinstall 은 먼저 설정 파일 `~/.config/claudecode-ms-teams/claudecode-ms-teams.json` 을 만든다 (이미 있으면 그대로 둔다). 이어서 npm 설치 경로를 로컬 마켓플레이스 `claudecode-ms-teams` 로 등록하고 플러그인 `microsoft-teams@claudecode-ms-teams` 를 user scope 로 설치한다. 자동 등록이 실패했거나 건너뛰었다면 `claudecode-ms-teams install` 을 실행하고 상태는 `claudecode-ms-teams doctor` 로 확인한다.
 
 업그레이드는 `npm install -g claudecode-ms-teams@latest` 로 한다. 플러그인은 npm 설치 경로에서 바로 로드되므로 다음 세션부터 새 버전이 적용된다. 실행 중인 세션은 다시 시작해야 새 hook 이 적용된다.
+
+### Claude Code 마켓플레이스
+
+```bash
+claude plugin marketplace add https://raw.githubusercontent.com/y00njinuk/claudecode-ms-teams/master/marketplace.json
+claude plugin install microsoft-teams@claudecode-ms-teams
+```
+
+Claude Code 가 npm 레지스트리에서 최신 패키지를 받아 플러그인 캐시에 설치한다 (2.1.352 에서 확인). 설정 파일은 `claude` 를 한 번 실행하면 만들어진다. 직접 만들어도 된다. npm 으로 이미 설치했다면 같은 이름의 마켓플레이스가 등록돼 있어 이 경로는 실패한다. 반대로 이 경로로 설치한 뒤 npm 으로 설치하면 마켓플레이스가 npm 설치 경로로 바뀐다.
+
+업그레이드는 다음 두 명령을 실행하고 세션을 다시 시작한다.
+
+```bash
+claude plugin marketplace update claudecode-ms-teams
+claude plugin update microsoft-teams@claudecode-ms-teams
+```
 
 ## 사용
 
@@ -185,6 +205,8 @@ claudecode-ms-teams send --chat "19:...@thread.v2" --title claude-nightly --file
 
 ## CLI
 
+npm 글로벌 설치에서만 쓴다. 마켓플레이스로 설치한 상태에서 `npx` 로 `install` 을 실행하면 마켓플레이스가 npx 임시 경로로 바뀐다.
+
 ```
 claudecode-ms-teams install             Claude Code 에 플러그인 등록 (업그레이드 후에는 버전 기록 갱신)
 claudecode-ms-teams uninstall [--purge] 등록 해제 (--purge: 설정·토큰도 삭제)
@@ -200,6 +222,13 @@ npm 은 글로벌 패키지를 제거할 때 스크립트를 실행하지 않으
 ```bash
 claudecode-ms-teams uninstall   # 설정·토큰까지 지우려면 --purge
 npm uninstall -g claudecode-ms-teams
+```
+
+마켓플레이스로 설치했다면 다음을 실행한다. 설정·토큰은 `~/.config/claudecode-ms-teams/` (`XDG_CONFIG_HOME` 을 쓰면 그 아래) 에 남으므로 필요하면 이 디렉토리를 지운다.
+
+```bash
+claude plugin uninstall microsoft-teams@claudecode-ms-teams
+claude plugin marketplace remove claudecode-ms-teams
 ```
 
 ## 개발

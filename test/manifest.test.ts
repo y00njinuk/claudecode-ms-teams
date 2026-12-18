@@ -26,6 +26,15 @@ describe("manifest", () => {
     expect(market.plugins).toEqual([expect.objectContaining({ name: PLUGIN_NAME, source: "./" })])
   })
 
+  // dist 는 git 에 없으므로 GitHub 에서 받는 마켓플레이스는 npm tarball 을 가리킨다. 버전을 고정하지 않아 latest 를 받는다.
+  // 이름이 같아야 실행 명령과 allowedChannelPlugins 가 설치 경로와 무관하게 같고, npm 전역 설치가 이 마켓플레이스를 교체한다 (교체 동작은 install.test.ts).
+  test("GitHub 마켓플레이스는 같은 이름으로 npm 패키지를 가리킨다", () => {
+    const remote = readJson("marketplace.json")
+    expect(remote.name).toBe(MARKETPLACE_NAME)
+    expect(remote.owner).toEqual(market.owner)
+    expect(remote.plugins).toEqual([{ ...market.plugins[0], source: { source: "npm", package: pkg.name } }])
+  })
+
   test("MCP 서버 이름이 채널 source 와 같고 dist/server.js 를 실행한다", () => {
     expect(Object.keys(plugin.mcpServers)).toEqual([PLUGIN_NAME])
     expect(plugin.mcpServers[PLUGIN_NAME]).toEqual({ command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/dist/server.js"] })

@@ -21,6 +21,7 @@ claudecode-ms-teams/
 │   ├── install.ts · cli.ts  ← 설치/제거/진단
 │   ├── send.ts              ← 세션 없는 발신 CLI (`claudecode-ms-teams send`)
 │   ├── todo.ts              ← 선택 기능 Microsoft To Do 도구 (`todo_*`)
+├── marketplace.json         ← GitHub raw URL 로 등록하는 마켓플레이스 (같은 이름, source=npm 패키지)
 ├── postinstall.mjs          ← 글로벌 설치 시 자동 등록
 ├── test/                    ← bun test
 └── dist/                    ← tsc 산출물 (.gitignore, npm tarball 포함)
@@ -40,7 +41,7 @@ claudecode-ms-teams/
 9. **chatId 는 설정에 두지 않는다**: 세션(서버 프로세스) 메모리 전용.
 10. **설정 단일 소스**: `~/.config/claudecode-ms-teams/claudecode-ms-teams.json` (`XDG_CONFIG_HOME` 만 존중). 설정용 환경변수 오버라이드 도입 금지. `os.homedir()` 직접 호출 금지 — `homeDir()` 경유.
 11. **버전 동기화**: `package.json` 과 `.claude-plugin/plugin.json` 의 `version` 은 같아야 한다 (테스트로 강제).
-12. **이름**: 플러그인·MCP 서버 이름 `microsoft-teams` (채널 `source` 속성이 된다), 마켓플레이스 `claudecode-ms-teams`. 사용자 노출 문자열은 "Microsoft Teams" 로 쓴다.
+12. **이름**: 플러그인·MCP 서버 이름 `microsoft-teams` (채널 `source` 속성이 된다), 마켓플레이스 `claudecode-ms-teams` (루트 `marketplace.json` 도 같은 이름, 테스트로 강제). 사용자 노출 문자열은 "Microsoft Teams" 로 쓴다.
 13. **Teams HTML**: 코드 블록은 class 없는 `<pre style><code>`. `class="language-*"` 와 `white-space:pre` div 금지.
 14. **토큰**: `tokens.json` 은 0600, tmp + rename 으로 원자적 저장. 저장소 · tarball 에 넣지 않는다.
 15. **device flow 는 `connect` 도구에서만 시작**: `send` CLI 도 시작하지 않는다 (토큰이 없거나 만료면 종료 코드 3). refresh 실패(`invalid_grant`) 시 자동 재시작 금지 — 코드가 Stop 발신으로 Teams 에 새면 채팅방 멤버가 대신 로그인한다. 진행 중에는 Teams 로 나가는 Stop 발신 · 권한·질문 알림 · 확인 메시지 모두 `redactDeviceCode` 로 user code 를 가리고, 로그인 후 `/me` id 가 바뀌면 연동을 해제한다.
