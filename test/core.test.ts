@@ -65,7 +65,7 @@ describe("detectTrigger", () => {
     expect(r.matched && [r.keyword, r.payload]).toEqual(["#allow-reset", ""])
   })
 
-  test("opencode-ms-teams 스펙의 키워드와 예시를 그대로 인식한다", () => {
+  test("예전 호출 키워드와 예시를 그대로 인식한다", () => {
     const payload = (raw: string) => {
       const t = detectTrigger(raw)
       return t.matched ? t.payload : null
@@ -159,7 +159,7 @@ describe("isPluginMessage", () => {
     expect(echo(renderOutbound("my-proj", "1234abcd", "#claude 로 시작하는 응답"))).toBe(true)
     expect(echo(renderOutbound("Claude Code", "-", "응답"))).toBe(true)
     expect(echo(`${renderHeader("✅ 전달됨", "1234abcd")} allow`)).toBe(true)
-    expect(echo("<b>[OpenCode · 6a1b2c3d]</b><br>응답")).toBe(true)
+    expect(echo("<b>[My Bot · 6a1b2c3d]</b><br>응답")).toBe(true)
     // Teams 가 숫자 엔티티로 돌려줘도 알아본다.
     expect(echo("&#91;proj &#183; 1234abcd&#x5D; 응답")).toBe(true)
     // Teams 가 이모지를 <emoji> 태그로 바꿔 돌려줘도 헤더 형식은 남는다.
@@ -188,7 +188,7 @@ describe("isPluginMessage", () => {
     expect(shortSessionId("ABCDEF12-x")).toBe("abcdef12")
     // 숫자만이면 사용자 메시지(날짜 등)와 겹치므로 쓰지 않는다.
     expect(shortSessionId("12345678-ffff")).toBe("-")
-    expect(shortSessionId("ses_long_opencode_id")).toBe("-")
+    expect(shortSessionId("ses_long_session_id")).toBe("-")
   })
 
   test("payloadVerbatim 은 키워드만 떼고 본문은 원문 문자 그대로 돌려준다", () => {
